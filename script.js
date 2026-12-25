@@ -2,6 +2,12 @@
 // Secure private Apps Script portal: the URL is not an access credential.
 // Individual records remain behind Apps Script authorization.
 const SPBT_WEB_APP = "https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
+// Separate, teacher-authorized read-only portal. Never fetch records into GitHub.
+const TEACHER_WEB_APP = "https://script.google.com/macros/s/AKfycbyxMKWxqx7D6ZIuWX3G0mFWm3F2f7t12r9syqJ6Xc1T2SppmJ2DYSKs8iJIXDDdxYkykA/exec";
+function openTeacherPortal(){
+  if(window.self===window.top)window.location.assign(TEACHER_WEB_APP);
+  else window.open(TEACHER_WEB_APP,"_blank","noopener,noreferrer");
+}
 const CONNECTED_PAGES = new Set(["students","search","loans","returns","inventory","damage","reports","pledge","printing","settings","opr"]);
 function secureModuleUrl(id){
   if(!CONNECTED_PAGES.has(id))throw new Error("Modul belum diaktifkan.");
@@ -22,6 +28,7 @@ const modules = [
   {id:"loans",title:"Agihan Buku Teks",icon:"📚",desc:"Rekod buku teks yang diterima oleh murid",features:["Pilih murid mengikut tahun dan kelas","Masukkan kod asal atau imbas QR buku","Rekod penerimaan tambahan dan buku aktiviti","Semak pertindihan kod sebelum menyimpan","Cetak rekod agihan"]},
   {id:"returns",title:"Pemulangan Buku",icon:"🔄",desc:"Semak buku yang telah atau belum dipulangkan",features:["Semak rekod pinjaman asal murid","Imbas QR satu demi satu atau masukkan kod secara manual","Tandakan keadaan buku dan tarikh pemulangan","Amaran buku bukan milik peminjam dan pemulangan berganda","Cetak senarai pemulangan"]},
   {id:"search",title:"Carian Kod Buku",icon:"🔎",desc:"Kenal pasti naskhah dan peminjam berdasarkan kod",features:["Taip kod asal buku","Imbas QR menggunakan kamera telefon","Muat naik gambar QR daripada galeri telefon","Paparkan tajuk, peminjam, kelas dan status pinjaman","Cetak maklumat buku"]},
+  {id:"teacher",title:"Semakan Buku (Guru)",icon:"👩‍🏫",desc:"Portal baca sahaja untuk guru berdaftar",features:["Carian kod buku menggunakan QR, mesin USB atau kod manual","Semak senarai buku seorang murid melalui IC selepas log masuk"]},
   {id:"inventory",title:"Inventori Buku",icon:"🗄️",desc:"Pengurusan naskhah buku dan stok SPBT",features:["Daftar stok dengan kod unik naskhah","Semak tajuk buku, buku dipinjam dan stok tersedia","Rekod buku baharu dan pelupusan","Jana dan cetak label QR berdasarkan kod asal buku"]},
   {id:"damage",title:"Buku Hilang / Rosak",icon:"⚠️",desc:"Pemantauan tanggungan buku murid",features:["Rekod buku hilang atau rosak","Semak tindakan penggantian dan rekod harga","Cetak senarai tanggungan"]},
   {id:"pledge",title:"Surat Akur Janji",icon:"📝",desc:"Janaan surat pinjaman buku teks",features:["Format surat mengikut dokumen asal sekolah","Tarik nama murid, tajuk, harga dan kod buku daripada pangkalan data","Cetak individu, kelas, tahun atau keseluruhan sekolah"]},
@@ -64,7 +71,7 @@ function setup(){
     const dot=connection.querySelector("span");
     connection.replaceChildren();
     if(dot){dot.style.background="#18894a";dot.style.boxShadow="0 0 0 3px #c9edcf";connection.appendChild(dot);}
-    connection.appendChild(document.createTextNode(CONNECTED_PAGES.size+" modul tersedia · Akses admin"));
+    connection.appendChild(document.createTextNode(CONNECTED_PAGES.size+" modul admin · Portal guru"));
   }
   for(const m of modules){
     const nav=btn("", "nav-btn",()=>navigate(m.id));nav.dataset.nav=m.id;
@@ -94,6 +101,7 @@ function setup(){
 }
 let currentPage="dashboard";
 function navigate(id){
+  if(id==="teacher"){openTeacherPortal();return;}
   if(id==="activities"&&Date.now()-lastGalleryLoad>30000)loadPublishedGallery();
   if(CONNECTED_PAGES.has(id)){openSecureModule(id);return;}
   if(currentPage!==id)location.hash=id;
@@ -122,6 +130,11 @@ function renderModule(m){
     const actions=create("div","actions");
     actions.append(btn("Buka modul sebenar","primary",()=>openSecureModule(m.id)));
     panel.append(actions);
+  }
+  else if(m.id==="teacher"){
+    panel.append(statusNote("Portal semakan khas guru yang telah didaftarkan. Log masuk diperlukan untuk melihat rekod murid."));
+    const list=create("ul","feature-list");m.features.forEach(x=>list.append(create("li","",x)));panel.append(list);
+    const actions=create("div","actions");actions.append(btn("Buka Portal Semakan Guru","primary",openTeacherPortal));panel.append(actions);
   }
   else if(m.id==="activities"){renderActivities(panel);}
   else{
