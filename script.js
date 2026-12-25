@@ -89,11 +89,12 @@ function setup(){
   $("galleryPrev").addEventListener("click",()=>stepGallery(-1));$("galleryNext").addEventListener("click",()=>stepGallery(1));$("galleryPlay").addEventListener("click",togglePlay);
   $("closePhoto").addEventListener("click",()=>$("photoDialog").close());$("photoDialog").addEventListener("click",e=>{if(e.target===$("photoDialog"))$("photoDialog").close();});
   window.addEventListener("resize",()=>{renderGallery();});
-  window.addEventListener("hashchange",()=>renderPage(location.hash.slice(1)||"dashboard",false));
+  window.addEventListener("hashchange",()=>{renderPage(location.hash.slice(1)||"dashboard",false);if(currentPage==="activities"&&Date.now()-lastGalleryLoad>30000)loadPublishedGallery();});
   renderGallery();resetTimer();renderPage(location.hash.slice(1)||"dashboard",false);
 }
 let currentPage="dashboard";
 function navigate(id){
+  if(id==="activities"&&Date.now()-lastGalleryLoad>30000)loadPublishedGallery();
   if(CONNECTED_PAGES.has(id)){openSecureModule(id);return;}
   if(currentPage!==id)location.hash=id;
   renderPage(id,true);
@@ -146,54 +147,68 @@ function snapshotTable(){
   row(foot,["Jumlah",sum("students"),sum("received"),sum("coded"),sum("activity"),sum("coded")+sum("activity")].map(x=>typeof x==="number"?format(x):x),"td");
   table.append(head,body,foot);wrap.append(table);return wrap;
 }
-// Public gallery manifest; local edits are never published automatically.
+// Public endpoint returns only approved gallery captions and photos.
+// The private admin Apps Script remains separate and unchanged.
+const GALLERY_PUBLIC_URL = "https://script.google.com/macros/s/AKfycbycvzC7qO5lTCVRCcfqg3vO2pIA9lIe1RRs0wqhsNDSu0FzfqlSUis6PGAEVJ4s2Wdx/exec";
 const schoolPhoto={src:"./sekolah.jpg",title:"SK Tanjung Labian",icon:"🏫",type:"school"};
-let publishedGallery=[],draft=[],baseSignature="",galleryReady=false,galleryError="",draftConflict=false,draftDirty=false,editorOpen=false,galleryBusy=false;
-const validPhotoPath=p=>typeof p==="string"&&/^aktiviti\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:jpg|jpeg|png|webp)$/i.test(p);
-const galleryManifest=items=>items.map(x=>({src:x.path,title:x.title.trim()}));
-const signature=items=>JSON.stringify(galleryManifest(items));
-function galleryDB(){
+let publishedGallery=[],galleryLoading=false,galleryError="",lastGalleryLoad=0;
+const validJpeg=(s,max)=>typeof s==="string"&&s.length<=max&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
+function galleryRequest(action,id){
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.open("espbt-sktl-gallery-v10",1);
-    req.onupgradeneeded=()=>req.result.createObjectStore("draft");
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>reject(req.error);
+    // JSONP across the Google Content Service redirect; only the dedicated public read-only project is used.
+    const token=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,"0")).join("");
+    const callback="__spbtGaleri_"+token,u=new URL(GALLERY_PUBLIC_URL),script=document.createElement("script");
+    let done=false,timer;
+    function finish(err,value){
+      if(done)return;done=true;clearTimeout(timer);script.remove();delete window[callback];
+      if(err)reject(err);else resolve(value);
+    }
+    window[callback]=value=>finish(null,value);
+    u.searchParams.set("action",action);u.searchParams.set("callback",callback);u.searchParams.set("_",String(Date.now()));
+    if(id)u.searchParams.set("id",id);
+    script.async=true;script.referrerPolicy="no-referrer";script.src=u.href;
+    script.onerror=()=>finish(new Error("Galeri awam tidak dapat dihubungi."));
+    script.onload=()=>{if(!done)finish(new Error("Galeri awam tidak memberikan respons sah."));};
+    timer=setTimeout(()=>finish(new Error("Sambungan galeri mengambil masa terlalu lama.")),45000);
+    document.head.append(script);
   });
 }
-async function draftStorage(mode,value){
-  const db=await galleryDB();
-  try{return await new Promise((resolve,reject)=>{
-    const tx=db.transaction("draft",mode==="get"?"readonly":"readwrite"),st=tx.objectStore("draft");
-    const req=mode==="get"?st.get("gallery"):mode==="clear"?st.delete("gallery"):st.put(value,"gallery");
-    tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
-  });}finally{db.close();}
-}
-function resetDraft(){draft=publishedGallery.map(x=>({path:x.path,title:x.title}));baseSignature=signature(publishedGallery);draftConflict=false;draftDirty=false;}
-function refreshActivities(){if(currentPage==="activities")renderModule(modules.find(m=>m.id==="activities"));}
 async function loadPublishedGallery(){
+  if(galleryLoading)return;
+  galleryLoading=true;galleryError="";lastGalleryLoad=Date.now();renderGallery();
+  if(currentPage==="activities")renderModule(modules.find(m=>m.id==="activities"));
   try{
-    const response=await fetch("./aktiviti.json?v=10",{cache:"no-store"});
-    const data=response.status===404?[]:response.ok?await response.json():null;
-    if(!Array.isArray(data)||data.length>100||data.some(x=>!x||!validPhotoPath(x.src)||typeof x.title!=="string"||!x.title.trim()||x.title.length>120)||new Set(data.map(x=>x.src)).size!==data.length)throw new Error("Fail galeri tidak sah atau tidak dapat dibaca.");
-    publishedGallery=data.map(x=>({path:x.src,src:"./"+x.src,title:x.title.trim(),icon:"📸",type:"published"}));
-    resetDraft();
-    try{
-      const saved=await draftStorage("get");
-      if(saved&&Array.isArray(saved.items)&&saved.items.length<=100&&saved.items.every(x=>x&&validPhotoPath(x.path)&&typeof x.title==="string"&&x.title.length<=120&&(!x.blob||x.blob instanceof Blob))&&new Set(saved.items.map(x=>x.path)).size===saved.items.length){
-        if(signature(saved.items)===signature(publishedGallery)){await draftStorage("clear");}
-        else{draft=saved.items;baseSignature=saved.base;draftConflict=baseSignature!==signature(publishedGallery);editorOpen=true;}
-      }
-    }catch(e){galleryError="Simpanan draf pada peranti tidak dapat dibaca. Eksport ZIP masih boleh digunakan.";}
-    galleryReady=true;
-  }catch(e){galleryError="Galeri asal tidak dapat dimuatkan. Muat semula halaman sebelum mengubah galeri.";}
-  galleryIndex=0;renderGallery();refreshActivities();
+    const r=await galleryRequest("list");
+    if(!r||r.ok!==true||!Array.isArray(r.items)||r.items.length>40)throw Error("Galeri tidak dapat dimuatkan.");
+    const values=r.items;
+    if(values.some(x=>!x||typeof x.id!=="string"||!/^[a-f0-9-]{36}$/i.test(x.id)||typeof x.title!=="string"||!x.title.trim()||x.title.length>120||!validJpeg(x.thumb,50000))||new Set(values.map(x=>x.id)).size!==values.length)throw Error("Format galeri tidak sah.");
+    publishedGallery=values.map(x=>({id:x.id,src:x.thumb,title:x.title,icon:"📸",type:"published"}));
+    galleryIndex=0;
+  }catch(e){
+    publishedGallery=[];galleryIndex=0;galleryError="Galeri tidak dapat dimuatkan buat masa ini. Cuba muat semula.";
+  }finally{
+    galleryLoading=false;renderGallery();if(currentPage==="activities")renderModule(modules.find(m=>m.id==="activities"));
+  }
+}
+function openGalleryAdmin(){
+  const u=new URL(SPBT_WEB_APP);u.searchParams.set("page","gallery");
+  if(window.self===window.top)window.location.assign(u.href);
+  else window.open(u.href,"_blank","noopener,noreferrer");
 }
 let galleryIndex=0,timer=null,playing=!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-function galleryItems(){return publishedGallery.length?publishedGallery:[schoolPhoto,{title:"Gambar aktiviti belum dimasukkan",icon:"📸"}];}
-function showPhoto(item){
+function galleryItems(){return publishedGallery.length?publishedGallery:[schoolPhoto,{title:galleryLoading?"Memuatkan galeri…":galleryError?"Galeri belum dapat dimuatkan":"Gambar aktiviti belum dimasukkan",icon:"📸"}];}
+let photoRequest=0;
+async function showPhoto(item){
   if(!item.src)return;
+  const ticket=++photoRequest;
   $("largePhoto").src=item.src;$("largePhoto").alt=item.title;$("photoCaption").textContent=item.title;
-  $("photoDialog").showModal();
+  if(!$("photoDialog").open)$("photoDialog").showModal();
+  if(!item.id)return;
+  try{
+    const r=await galleryRequest("photo",item.id);
+    if(r.ok!==true||r.id!==item.id||!validJpeg(r.image,480000))throw Error("Gambar tidak tersedia");
+    if(ticket===photoRequest&&$("photoDialog").open)$("largePhoto").src=r.image;
+  }catch(e){if(ticket===photoRequest&&$("photoDialog").open)$("photoCaption").textContent=item.title+" · Pratonton gambar";}
 }
 function galleryCard(item){
   const card=create(item.src?"button":"div","gallery-item");
@@ -213,111 +228,18 @@ function stepGallery(step){galleryIndex+=step;renderGallery();resetTimer();}
 function togglePlay(){playing=!playing;renderGallery();resetTimer();}
 function resetTimer(){clearInterval(timer);if(playing)timer=setInterval(()=>{if(currentPage==="dashboard"&&!document.hidden&&!$("photoDialog").open){galleryIndex++;renderGallery();}},5000);}
 function notify(message){$("toast").textContent=message;$("toast").hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$("toast").hidden=true,4000);}
-// Files are resampled locally to JPEG, removing original embedded metadata.
-async function prepareGalleryPhoto(file){
-  if(!file||!file.type.startsWith("image/")||file.size>15*1024*1024)throw new Error("Pilih gambar sehingga 15 MB.");
-  const url=URL.createObjectURL(file);
-  try{
-    const img=new Image();
-    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Gambar tidak dapat dibuka. Cuba JPG atau PNG."));img.src=url;});
-    const ratio=Math.min(1,1400/Math.max(img.naturalWidth,img.naturalHeight));
-    const canvas=document.createElement("canvas");
-    canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
-    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("Gambar gagal diproses.")),"image/jpeg",0.8));
-    const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-    return {path:"aktiviti/g-"+id+".jpg",title:"",blob};
-  }finally{URL.revokeObjectURL(url);}
-}
-const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
-function galleryCRC(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0;}
-async function galleryZip(entries){
-  const enc=new TextEncoder(),chunks=[],central=[];let offset=0,cdsize=0;
-  for(const [name,blob] of entries){
-    const n=enc.encode(name),bytes=new Uint8Array(await blob.arrayBuffer()),crc=galleryCRC(bytes);
-    const h=new Uint8Array(30),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(12,0x21,true);v.setUint32(14,crc,true);v.setUint32(18,bytes.length,true);v.setUint32(22,bytes.length,true);v.setUint16(26,n.length,true);
-    const c=new Uint8Array(46),w=new DataView(c.buffer);w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint16(8,0x800,true);w.setUint16(14,0x21,true);w.setUint32(16,crc,true);w.setUint32(20,bytes.length,true);w.setUint32(24,bytes.length,true);w.setUint16(28,n.length,true);w.setUint32(42,offset,true);
-    chunks.push(h,n,bytes);central.push(c,n);offset+=h.length+n.length+bytes.length;cdsize+=c.length+n.length;
-  }
-  const e=new Uint8Array(22),v=new DataView(e.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,entries.length,true);v.setUint16(10,entries.length,true);v.setUint32(12,cdsize,true);v.setUint32(16,offset,true);
-  return new Blob([...chunks,...central,e],{type:"application/zip"});
-}
-async function galleryPackage(items){
-  const entries=[["aktiviti.json",new Blob([JSON.stringify(galleryManifest(items),null,2)+"\n"],{type:"application/json"})]];
-  for(const item of items)if(item.blob)entries.push([item.path,item.blob]);
-  return galleryZip(entries);
-}
-async function saveGalleryDraft(){
-  await draftStorage("put",{base:baseSignature,items:draft});draftDirty=false;
-}
-const markDirty=()=>{draftDirty=true;const label=$("galDraftState");if(label)label.textContent="Draf diubah · belum disimpan pada peranti";};
-window.addEventListener("beforeunload",e=>{if(draftDirty){e.preventDefault();e.returnValue="";}});
-let previewUrls=[];
-function clearEditorPreviews(){previewUrls.forEach(u=>URL.revokeObjectURL(u));previewUrls=[];}
-function inGalleryTask(fn){
-  if(galleryBusy)return;
-  galleryBusy=true;refreshActivities();
-  Promise.resolve().then(fn).catch(e=>notify(e.message||"Operasi tidak berjaya.")).finally(()=>{galleryBusy=false;refreshActivities();});
-}
 function renderActivities(panel){
-  clearEditorPreviews();
-  panel.append(create("h3","","Galeri diterbitkan"));
-  panel.append(create("p","empty-note",publishedGallery.length+" gambar aktiviti tersedia untuk semua pengunjung."));
+  const actions=create("div","actions");
+  const admin=btn("📸 Urus galeri aktiviti (admin)","primary",openGalleryAdmin);
+  const reload=btn(galleryLoading?"Sedang memuatkan…":"↻ Muat semula galeri","secondary",loadPublishedGallery);reload.disabled=galleryLoading;
+  actions.append(admin,reload);panel.append(actions);
+  panel.append(create("p","empty-note","Gambar diurus oleh admin dan disimpan dalam Google Drive."));
+  if(galleryLoading)panel.append(statusNote("Memuatkan gambar aktiviti daripada galeri awam…"));
+  else if(galleryError)panel.append(statusNote(galleryError));
+  else panel.append(create("h3","","Galeri aktiviti ("+publishedGallery.length+" gambar)"));
   const grid=create("div","photo-grid");galleryItems().forEach(item=>grid.append(galleryCard(item)));panel.append(grid);
-  if(galleryError)panel.append(statusNote(galleryError));
-  if(!galleryReady){if(!galleryError)panel.append(statusNote("Memuatkan galeri…"));return;}
-  const opener=btn(editorOpen?"Tutup pengurusan galeri":"🖼 Urus galeri aktiviti","primary",()=>{editorOpen=!editorOpen;refreshActivities();});opener.disabled=galleryBusy;panel.append(opener);
-  if(!editorOpen)return;
-  const editor=create("section","gal-editor");
-  editor.append(create("h3","","Pengurusan galeri"),create("p","empty-note","Tambah, ganti, sunting kapsyen atau keluarkan gambar. Draf hanya pada peranti cikgu. Tiada perubahan awam sehingga fail ZIP dimuat naik ke GitHub."));
-  const state=create("p","gal-state",draftDirty?"Draf diubah · belum disimpan pada peranti":"Draf semasa · "+draft.length+" gambar");state.id="galDraftState";state.setAttribute("role","status");editor.append(state);
-  if(draftConflict)editor.append(statusNote("Galeri asal telah berubah sejak draf disimpan. Untuk mengelakkan rekod galeri terkini ditindih, muat semula galeri asal sebelum meneruskan.")); 
-  const busy=galleryBusy||draftConflict;
-  const addForm=create("div","photo-form");
-  const file=create("input");file.type="file";file.multiple=true;file.accept="image/*";file.id="galAddFiles";file.disabled=busy||draft.length>=100;
-  const label=create("label","","Pilih gambar aktiviti");label.htmlFor=file.id;
-  const caption=create("input");caption.type="text";caption.maxLength=120;caption.placeholder="Contoh: Agihan buku teks Tahun 1";caption.disabled=busy;
-  const add=btn("＋ Tambah gambar","primary",()=>{
-    const files=Array.from(file.files),title=caption.value.trim();
-    if(!files.length)return notify("Pilih gambar dahulu.");
-    if(!title)return notify("Masukkan kapsyen aktiviti dahulu.");
-    if(files.length+draft.length>100)return notify("Maksimum 100 gambar dalam galeri.");
-    inGalleryTask(async()=>{const added=[];for(const f of files){const item=await prepareGalleryPhoto(f);item.title=title;added.push(item);}draft.push(...added);markDirty();notify(added.length+" gambar ditambah ke draf.");});
-  });add.disabled=busy||draft.length>=100;
-  const cl=create("label","","Kapsyen aktiviti");caption.id="galAddCaption";cl.htmlFor=caption.id;
-  addForm.append(label,file,cl,caption,create("small","","JPG, PNG atau gambar yang disokong oleh pelayar · maksimum 15 MB setiap gambar · 100 gambar dalam galeri."),add);
-  editor.append(addForm);
-  const cards=create("div","gal-edit-grid");
-  draft.forEach((item,i)=>{
-    const card=create("article","gal-edit-card");
-    const pic=create("img");pic.alt=item.title;pic.loading="lazy";
-    if(item.blob){const u=URL.createObjectURL(item.blob);previewUrls.push(u);pic.src=u;}else{pic.src="./"+item.path;}
-    const name=create("input");name.type="text";name.maxLength=120;name.value=item.title;name.setAttribute("aria-label","Kapsyen gambar "+(i+1));name.disabled=busy;name.addEventListener("input",()=>{item.title=name.value;pic.alt=name.value;markDirty();});
-    const replace=create("input");replace.type="file";replace.accept="image/*";replace.hidden=true;replace.disabled=busy;
-    replace.addEventListener("change",()=>{const f=replace.files[0];if(!f)return;inGalleryTask(async()=>{const p=await prepareGalleryPhoto(f);p.title=item.title;draft[i]=p;markDirty();notify("Gambar diganti dalam draf.");});});
-    const replaceButton=btn("Ganti gambar","secondary",()=>replace.click());replaceButton.disabled=busy;
-    const remove=btn("Keluarkan","gal-remove",()=>{if(confirm("Keluarkan gambar ini daripada galeri? Perubahan hanya pada draf dahulu.")){draft.splice(i,1);markDirty();refreshActivities();}});remove.disabled=busy;
-    const row=create("div","gal-card-actions");row.append(replaceButton,remove);
-    card.append(pic,name,create("small","empty-note",item.blob?"Gambar baharu / diganti":"Gambar sedia ada"),replace,row);cards.append(card);
-  });
-  if(!draft.length)cards.append(create("p","empty-note","Belum ada gambar aktiviti dalam draf."));
-  editor.append(cards);
-  const save=btn("💾 Simpan draf pada peranti","primary",()=>inGalleryTask(async()=>{await saveGalleryDraft();notify("Draf disimpan dalam pelayar ini.");}));save.disabled=busy;
-  const reset=btn("Muat semula galeri asal","secondary",()=>{if(confirm("Buang semua perubahan draf pada peranti ini?"))inGalleryTask(async()=>{try{await draftStorage("clear");}catch(e){if(draftConflict)throw new Error("Draf bertindih tidak dapat dipadam. Semak tetapan storan pelayar.");}resetDraft();notify("Draf dikembalikan kepada galeri diterbitkan.");});});reset.disabled=galleryBusy;
-  const controls=create("div","actions");controls.append(save,reset);editor.append(controls,create("p","empty-note","Simpan draf sebelum refresh. Draf hanya tersedia dalam pelayar/peranti ini dan boleh hilang jika storan pelayar dikosongkan."));
-  const publish=create("div","photo-form gal-publish");
-  publish.append(create("h3","","Terbitkan perubahan"),create("p","empty-note","Muat turun ZIP, ekstrak, kemudian muat naik aktiviti.json dan gambar baharu (jika ada) ke GitHub. Kekalkan folder dan gambar lama yang masih digunakan. Keluarkan gambar daripada senarai tidak memadam fail awam atau sejarah GitHub."));
-  const consent=create("input");consent.type="checkbox";consent.id="galPublicConsent";consent.disabled=busy;
-  const consentLabel=create("label","gal-consent");consentLabel.htmlFor=consent.id;consentLabel.append(consent,create("span","","Saya mengesahkan semua gambar dan kapsyen dibenarkan untuk paparan umum."));
-  const download=btn("⬇ Muat turun pakej galeri (ZIP)","primary",()=>{
-    if(!consent.checked)return notify("Sahkan kebenaran paparan umum.");
-    if(draft.some(x=>!x.title.trim()))return notify("Isi semua kapsyen dahulu.");
-    inGalleryTask(async()=>{
-      const zip=await galleryPackage(draft),url=URL.createObjectURL(zip),a=create("a");a.href=url;a.download="Galeri_Aktiviti_SPBT.zip";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-      notify("ZIP dijana. Ekstrak dan muat naik ke GitHub untuk menerbitkan.");
-    });
-  });download.disabled=true;consent.addEventListener("change",()=>download.disabled=busy||!consent.checked);
-  publish.append(consentLabel,download);editor.append(publish);panel.append(editor);
 }
 setup();
 loadPublishedGallery();
+window.addEventListener("pageshow",e=>{if(e.persisted)loadPublishedGallery();});
+window.addEventListener("focus",()=>{if(Date.now()-lastGalleryLoad>30000)loadPublishedGallery();});
