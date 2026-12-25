@@ -47,6 +47,7 @@
 "use strict";
 const WEB_APP="https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
 const $=id=>document.getElementById(id);
+const SCAN_MODE=new URLSearchParams(window.location.search).get("mode")==="loans"?"loans":"search";
 let stream=null,timer=null,session=0,photoURL=null,nativeDetector=null,detectorChecked=false;
 function status(s,error=false){$("message").textContent=s;$("message").classList.toggle("error",error);}
 function clean(value){return String(value||"").trim();}
@@ -57,14 +58,14 @@ function clearPreview(){if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;
 function goToLookup(){
  const code=clean($("bookCode").value);if(!valid(code))return;
  stopCamera();
- const target=new URL(WEB_APP);target.searchParams.set("page","search");target.hash=new URLSearchParams({kod:code}).toString();
+ const target=new URL(WEB_APP);target.searchParams.set("page",SCAN_MODE);target.hash=new URLSearchParams({kod:code}).toString();
  if(window.self===window.top)window.location.assign(target.href);else window.open(target.href,"_blank","noopener,noreferrer");
 }
 function acceptCode(value){
  if(!valid(value))return false;
  stopCamera();$("bookCode").value=clean(value);update();
  if(window.self===window.top){
-   status("QR berjaya dibaca. Membuka rekod buku secara automatik...");
+   status(SCAN_MODE==="loans"?"QR berjaya dibaca. Membuka borang agihan...":"QR berjaya dibaca. Membuka rekod buku secara automatik...");
    goToLookup();
  }else{
    status("QR berjaya dibaca. Tekan Cari rekod untuk membuka portal admin di luar bingkai.");
@@ -151,6 +152,7 @@ $("bookCode").addEventListener("input",update);
 $("copyCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(clean($("bookCode").value));status("Kod telah disalin.");}catch(e){$("bookCode").focus();$("bookCode").select();status("Pilih Salin pada peranti cikgu.");}});
 $("lookup").addEventListener("click",goToLookup);
 window.addEventListener("pagehide",()=>{stopCamera();clearPreview();});
+if(SCAN_MODE==="loans")$("lookup").textContent="Bawa kod ke borang agihan →";
 update();
 </script>
 </body>

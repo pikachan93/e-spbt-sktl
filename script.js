@@ -2,7 +2,7 @@
 // Secure private Apps Script portal: the URL is not an access credential.
 // Individual records remain behind Apps Script authorization.
 const SPBT_WEB_APP = "https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
-const CONNECTED_PAGES = new Set(["students","search"]);
+const CONNECTED_PAGES = new Set(["students","search","loans"]);
 function secureModuleUrl(id){
   if(!CONNECTED_PAGES.has(id))throw new Error("Modul belum diaktifkan.");
   const url=new URL(SPBT_WEB_APP);
@@ -63,7 +63,7 @@ function setup(){
     const dot=connection.querySelector("span");
     connection.replaceChildren();
     if(dot){dot.style.background="#18894a";dot.style.boxShadow="0 0 0 3px #c9edcf";connection.appendChild(dot);}
-    connection.appendChild(document.createTextNode("2 modul aktif · Akses admin"));
+    connection.appendChild(document.createTextNode("3 modul aktif · Akses admin"));
   }
   for(const m of modules){
     const nav=btn("", "nav-btn",()=>navigate(m.id));nav.dataset.nav=m.id;
@@ -115,7 +115,7 @@ function renderModule(m){
     const list=create("ul","feature-list");
     const features=m.id==="students"
       ?["Carian dan tapisan murid","Lihat buku dan status agihan","Cetak senarai atau rekod individu"]
-      :["Carian kod asal secara manual","Semakan peminjam serta kod berulang","Cetak hasil carian"];
+      :m.id==="loans"?["Agihan tambahan semua tahun","Masukkan kod secara manual, pengimbas USB, kamera atau gambar QR","Semak kod pendua dan simpan pada sel kosong"]:["Carian kod asal secara manual","Semakan peminjam serta kod berulang","Cetak hasil carian"];
     features.forEach(x=>list.append(create("li","",x)));panel.append(list);
     const actions=create("div","actions");
     actions.append(btn("Buka modul sebenar","primary",()=>openSecureModule(m.id)));
