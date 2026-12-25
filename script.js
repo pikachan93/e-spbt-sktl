@@ -2,7 +2,7 @@
 // Secure private Apps Script portal: the URL is not an access credential.
 // Individual records remain behind Apps Script authorization.
 const SPBT_WEB_APP = "https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
-const CONNECTED_PAGES = new Set(["students","search","loans"]);
+const CONNECTED_PAGES = new Set(["students","search","loans","returns","inventory","damage","reports","pledge","printing","settings"]);
 function secureModuleUrl(id){
   if(!CONNECTED_PAGES.has(id))throw new Error("Modul belum diaktifkan.");
   const url=new URL(SPBT_WEB_APP);
@@ -63,7 +63,7 @@ function setup(){
     const dot=connection.querySelector("span");
     connection.replaceChildren();
     if(dot){dot.style.background="#18894a";dot.style.boxShadow="0 0 0 3px #c9edcf";connection.appendChild(dot);}
-    connection.appendChild(document.createTextNode("3 modul aktif · Akses admin"));
+    connection.appendChild(document.createTextNode("10 modul tersedia · Akses admin"));
   }
   for(const m of modules){
     const nav=btn("", "nav-btn",()=>navigate(m.id));nav.dataset.nav=m.id;
@@ -113,9 +113,9 @@ function renderModule(m){
   if(CONNECTED_PAGES.has(m.id)){
     panel.append(statusNote("Modul ini telah disambungkan melalui portal Apps Script yang dilindungi. Gunakan akaun admin yang telah didaftarkan."));
     const list=create("ul","feature-list");
-    const features=m.id==="students"
+    const features=({returns:["Rekod pemulangan mengikut kod dan keadaan","Semak status dan cetak / eksport CSV"],inventory:["Daftar stok fizikal berkod","Semak stok, buku pinjaman dan pemulangan"],damage:["Rekod kehilangan, kerosakan dan penyelesaian","Cetak atau eksport senarai tanggungan"],reports:["Laporan langsung sesi 2027","Tapisan tahun dan kelas; cetak dan eksport CSV"],pledge:["Draf akur janji berdasarkan rekod agihan","Cetak individu atau mengikut kelas / tahun"],printing:["Pautan dokumen dan senarai untuk cetakan","Simpan PDF melalui dialog cetakan"],settings:["Sandaran rekod JSON untuk admin","Sesi 2027; arkib dan naik kelas belum diaktifkan"]})[m.id]|| (m.id==="students"
       ?["Carian dan tapisan murid","Lihat buku dan status agihan","Cetak senarai atau rekod individu"]
-      :m.id==="loans"?["Agihan tambahan semua tahun","Masukkan kod secara manual, pengimbas USB, kamera atau gambar QR","Semak kod pendua dan simpan pada sel kosong"]:["Carian kod asal secara manual","Semakan peminjam serta kod berulang","Cetak hasil carian"];
+      :m.id==="loans"?["Agihan tambahan semua tahun","Masukkan kod secara manual, pengimbas USB, kamera atau gambar QR","Semak kod pendua dan simpan pada sel kosong"]:["Carian kod asal secara manual","Semakan peminjam serta kod berulang","Cetak hasil carian"]);
     features.forEach(x=>list.append(create("li","",x)));panel.append(list);
     const actions=create("div","actions");
     actions.append(btn("Buka modul sebenar","primary",()=>openSecureModule(m.id)));
@@ -147,15 +147,20 @@ function snapshotTable(){
 }
 // Photos added here are local previews only; no upload, remote storage, or published personal data.
 let ownPhotos=[];
-const initialGallery=[
-  {src:"./sekolah.jpg",title:"SK Tanjung Labian",icon:"🏫",type:"school"},
-  {title:"Penyediaan & Semakan Buku",icon:"📚"},
-  {title:"Pengagihan Buku Teks",icon:"📦"},
-  {title:"Penjagaan Buku Teks",icon:"📖"},
-  {title:"Pemulangan Buku Teks",icon:"🔄"}
-];
+const schoolPhoto={src:"./sekolah.jpg",title:"SK Tanjung Labian",icon:"🏫",type:"school"};
+let publishedGallery=[];
+async function loadPublishedGallery(){
+  try {
+    const response=await fetch("./aktiviti.json?v=1",{cache:"no-store"});
+    if(!response.ok)return;
+    const data=await response.json();
+    if(!Array.isArray(data))return;
+    publishedGallery=data.filter(x=>x&&typeof x.src==="string"&&/^aktiviti\/[A-Za-z0-9_.-]+\.(?:jpg|jpeg|png|webp)$/i.test(x.src)&&typeof x.title==="string"&&x.title.trim()).slice(0,100).map(x=>({src:"./"+x.src,title:x.title.trim().slice(0,120),icon:"📸",type:"published"}));
+    galleryIndex=0;renderGallery();if(currentPage==="activities")renderModule(modules.find(m=>m.id==="activities"));
+  }catch(e){/* Keep the school photo if the gallery file is not available. */}
+}
 let galleryIndex=0,timer=null,playing=!window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-function galleryItems(){return ownPhotos.length?ownPhotos:initialGallery;}
+function galleryItems(){return ownPhotos.length?ownPhotos:publishedGallery.length?publishedGallery:[schoolPhoto,{title:"Gambar aktiviti belum dimasukkan",icon:"📸"}];}
 function showPhoto(item){
   if(!item.src)return;
   $("largePhoto").src=item.src;$("largePhoto").alt=item.title;$("photoCaption").textContent=item.title;
@@ -180,7 +185,7 @@ function togglePlay(){playing=!playing;renderGallery();resetTimer();}
 function resetTimer(){clearInterval(timer);if(playing)timer=setInterval(()=>{if(currentPage==="dashboard"&&!document.hidden&&!$("photoDialog").open){galleryIndex++;renderGallery();}},5000);}
 function notify(message){$("toast").textContent=message;$("toast").hidden=false;clearTimeout(notify.timer);notify.timer=setTimeout(()=>$("toast").hidden=true,4000);}
 function renderActivities(panel){
-  panel.append(statusNote("Gambar sekolah telah disediakan. Gambar aktiviti sebenar belum dimasukkan. Cikgu boleh menguji galeri dengan memilih gambar daripada peranti; pilihan ini hanya untuk pratonton sementara."));
+  panel.append(statusNote(publishedGallery.length?"Galeri aktiviti sekolah.":"Gambar aktiviti belum dimasukkan. Foto yang diluluskan untuk paparan umum boleh diterbitkan melalui fail aktiviti.json di GitHub."));
   const grid=create("div","photo-grid");galleryItems().forEach(item=>grid.append(galleryCard(item)));panel.append(grid);
   const form=create("form","photo-form");const file=create("input");file.type="file";file.accept="image/*";file.multiple=true;file.id="photoFiles";const title=create("input");title.type="text";title.placeholder="Contoh: Agihan buku teks";title.id="photoTitle";title.maxLength=100;
   const l1=create("label","","Pilih gambar aktiviti");l1.htmlFor=file.id;const l2=create("label","","Nama aktiviti (pilihan)");l2.htmlFor=title.id;
@@ -197,3 +202,4 @@ function renderActivities(panel){
   if(ownPhotos.length)panel.append(btn("Kosongkan gambar pratonton","secondary",()=>{ownPhotos.forEach(p=>URL.revokeObjectURL(p.src));ownPhotos=[];galleryIndex=0;renderGallery();renderModule(modules.find(m=>m.id==="activities"));notify("Pratonton telah dikosongkan.");}));
 }
 setup();
+loadPublishedGallery();
