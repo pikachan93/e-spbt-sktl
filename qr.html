@@ -54,7 +54,23 @@ function valid(value){const v=clean(value);return !!v&&v.length<=160&&!/[\x00-\x
 function update(){const ok=valid($("bookCode").value);$("lookup").disabled=!ok;$("copyCode").disabled=!ok;}
 function stopCamera(){session++;if(timer)clearTimeout(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("cameraBox").hidden=true;$("cameraStop").hidden=true;$("startCamera").disabled=false;}
 function clearPreview(){if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;$("preview").removeAttribute("src");$("preview").hidden=true;}
-function acceptCode(value){if(!valid(value))return false;stopCamera();$("bookCode").value=clean(value);update();status("QR berjaya dibaca. Semak kod di bawah, kemudian klik Cari rekod.");return true;}
+function goToLookup(){
+ const code=clean($("bookCode").value);if(!valid(code))return;
+ stopCamera();
+ const target=new URL(WEB_APP);target.searchParams.set("page","search");target.hash=new URLSearchParams({kod:code}).toString();
+ if(window.self===window.top)window.location.assign(target.href);else window.open(target.href,"_blank","noopener,noreferrer");
+}
+function acceptCode(value){
+ if(!valid(value))return false;
+ stopCamera();$("bookCode").value=clean(value);update();
+ if(window.self===window.top){
+   status("QR berjaya dibaca. Membuka rekod buku secara automatik...");
+   goToLookup();
+ }else{
+   status("QR berjaya dibaca. Tekan Cari rekod untuk membuka portal admin di luar bingkai.");
+ }
+ return true;
+}
 async function getDetector(){
  if(detectorChecked)return nativeDetector;
  detectorChecked=true;
@@ -133,11 +149,7 @@ $("choosePhoto").addEventListener("click",()=>{stopCamera();$("photoFile").click
 $("photoFile").addEventListener("change",e=>{const file=e.target.files[0];e.target.value="";scanPhoto(file);});
 $("bookCode").addEventListener("input",update);
 $("copyCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(clean($("bookCode").value));status("Kod telah disalin.");}catch(e){$("bookCode").focus();$("bookCode").select();status("Pilih Salin pada peranti cikgu.");}});
-$("lookup").addEventListener("click",()=>{
- const code=clean($("bookCode").value);if(!valid(code))return;
- stopCamera();const target=new URL(WEB_APP);target.searchParams.set("page","search");target.hash=new URLSearchParams({kod:code}).toString();
- if(window.self===window.top)window.location.assign(target.href);else window.open(target.href,"_blank","noopener,noreferrer");
-});
+$("lookup").addEventListener("click",goToLookup);
 window.addEventListener("pagehide",()=>{stopCamera();clearPreview();});
 update();
 </script>
