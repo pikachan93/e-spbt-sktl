@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#06462e">
+  <meta name="description" content="Portal Sistem Pengurusan Buku Teks SK Tanjung Labian">
+  <title>e-SPBT SKTL</title>
+  <link rel="icon" href="./logo.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Langkau ke kandungan</a>
+  <header class="hero">
+    <div class="hero-top">
+      <span class="school-label">SK TANJUNG LABIAN</span>
+      <div class="session-chip"><span aria-hidden="true">📅</span><span>Sesi akademik<strong>2027</strong></span></div>
+    </div>
+    <div class="brand">
+      <img class="logo" src="./logo.png" alt="Logo SK Tanjung Labian">
+      <div class="brand-text">
+        <div class="brand-book" aria-hidden="true">📖</div>
+        <h1>e-SPBT <span>SKTL</span></h1>
+        <p class="brand-subtitle">SISTEM PENGURUSAN BUKU TEKS</p>
+        <p class="brand-school">SK TANJUNG LABIAN</p>
+      </div>
+      <div class="book-stack" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+  </header>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-top">
+        <span>MENU UTAMA</span>
+        <button class="mobile-toggle" id="mobileToggle" type="button" aria-controls="nav" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button>
+      </div>
+      <nav id="nav" aria-label="Menu utama"></nav>
+      <div class="side-foot"><strong>SK TANJUNG LABIAN</strong><span>Skim Pinjaman Buku Teks</span></div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <div class="page-heading">
+        <div><h2 id="pageTitle">Dashboard</h2><p id="pageDesc">Ringkasan pengurusan SPBT sekolah</p></div>
+        <div class="connection-status"><span aria-hidden="true"></span> Belum disambung ke Google Sheets</div>
+      </div>
+      <section id="dashboardView">
+        <div class="snapshot-note"><strong>Gambaran awal data</strong><span>Berdasarkan semakan fail Excel sebelum ini. Bukan statistik masa nyata.</span></div>
+        <div class="metrics" id="metrics" aria-label="Statistik ringkas"></div>
+        <div class="dashboard-grid">
+          <section class="module-panel" aria-label="Modul pengurusan">
+            <div class="module-grid" id="modules"></div>
+          </section>
+          <aside class="summary-column">
+            <section class="panel chart-panel">
+              <h3 class="panel-title"><span aria-hidden="true">📊</span> Statistik Agihan Buku</h3>
+              <div class="chart" id="chart"></div>
+              <p class="chart-note">Rekod berkod + buku aktiviti</p>
+            </section>
+            <section class="panel announcement">
+              <h3 class="panel-title"><span aria-hidden="true">📣</span> Hebahan SPBT</h3>
+              <ul>
+                <li>Jaga buku teks dengan baik.</li>
+                <li>Pastikan buku teks dibalut.</li>
+                <li>Pulangkan buku mengikut tarikh yang ditetapkan.</li>
+                <li>Semak kod buku sebelum menyerahkan buku.</li>
+              </ul>
+            </section>
+          </aside>
+          <section class="panel gallery-panel">
+            <div class="panel-title gallery-title">
+              <h3><span aria-hidden="true">📸</span> Galeri Aktiviti SPBT</h3>
+              <button class="text-action" data-page="activities" type="button">Lihat galeri <span aria-hidden="true">›</span></button>
+            </div>
+            <div class="gallery-wrap">
+              <button class="gallery-arrow prev" id="galleryPrev" type="button" aria-label="Gambar sebelumnya">‹</button>
+              <div id="galleryTrack" class="gallery-track" role="region" aria-label="Tayangan gambar SPBT"></div>
+              <button class="gallery-arrow next" id="galleryNext" type="button" aria-label="Gambar seterusnya">›</button>
+            </div>
+            <div class="gallery-bottom"><div id="galleryDots" class="gallery-dots" aria-label="Pilih gambar"></div><button class="gallery-play" id="galleryPlay" type="button">Jeda tayangan</button></div>
+          </section>
+        </div>
+      </section>
+      <section id="moduleView" hidden aria-labelledby="pageTitle"></section>
+      <footer class="footer"><span>© e-SPBT SKTL · SK Tanjung Labian</span><span>SKIM PINJAMAN BUKU TEKS</span></footer>
+    </main>
+  </div>
+  <dialog id="photoDialog"><button id="closePhoto" type="button" aria-label="Tutup gambar">×</button><img id="largePhoto" alt=""><p id="photoCaption"></p></dialog>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>Aktifkan JavaScript untuk menggunakan navigasi dan galeri dashboard.</noscript>
+</body>
+</html>
