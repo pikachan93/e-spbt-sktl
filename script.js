@@ -2,7 +2,7 @@
 // Secure private Apps Script portal: the URL is not an access credential.
 // Individual records remain behind Apps Script authorization.
 const SPBT_WEB_APP = "https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
-const CONNECTED_PAGES = new Set(["students","search","loans","returns","inventory","damage","reports","pledge","printing","settings"]);
+const CONNECTED_PAGES = new Set(["students","search","loans","returns","inventory","damage","reports","pledge","printing","settings","opr"]);
 function secureModuleUrl(id){
   if(!CONNECTED_PAGES.has(id))throw new Error("Modul belum diaktifkan.");
   const url=new URL(SPBT_WEB_APP);
@@ -26,6 +26,7 @@ const modules = [
   {id:"damage",title:"Buku Hilang / Rosak",icon:"⚠️",desc:"Pemantauan tanggungan buku murid",features:["Rekod buku hilang atau rosak","Semak tindakan penggantian dan rekod harga","Cetak senarai tanggungan"]},
   {id:"pledge",title:"Surat Akur Janji",icon:"📝",desc:"Janaan surat pinjaman buku teks",features:["Format surat mengikut dokumen asal sekolah","Tarik nama murid, tajuk, harga dan kod buku daripada pangkalan data","Cetak individu, kelas, tahun atau keseluruhan sekolah"]},
   {id:"reports",title:"Laporan SPBT",icon:"📊",desc:"Rumusan agihan buku dan laporan pengurusan",features:["Tapisan sesi akademik, tahun dan kelas","Laporan agihan, pemulangan, inventori dan tanggungan","Cetak serta eksport PDF dan Excel"]},
+  {id:"opr",title:"Laporan OPR",icon:"📄",desc:"Jana dan urus laporan satu muka surat bagi aktiviti SPBT",features:["300 contoh ayat objektif, kekuatan dan kelemahan","Simpan laporan dan gambar dalam portal admin","Pratonton, cetak dan simpan PDF"]},
   {id:"activities",title:"Aktiviti SPBT",icon:"📸",desc:"Dokumentasi bergambar program dan aktiviti sekolah"},
   {id:"printing",title:"Pusat Cetakan",icon:"🖨️",desc:"Pusat sehenti cetakan dokumen SPBT",features:["Cetak Surat Akur Janji","Cetak agihan, pemulangan, inventori dan laporan","Pratonton PDF dan pilihan kertas A4","Eksport Excel serta cetak pelekat QR"]},
   {id:"settings",title:"Tetapan Sistem",icon:"⚙️",desc:"Pentadbiran dan konfigurasi e-SPBT SKTL",features:["Kawalan akses Admin SPBT dan Guru","Sesi akademik, naik kelas dan arkib rekod","Pengurusan hebahan dan galeri","Sandaran, pemulihan serta log perubahan"]},
@@ -63,7 +64,7 @@ function setup(){
     const dot=connection.querySelector("span");
     connection.replaceChildren();
     if(dot){dot.style.background="#18894a";dot.style.boxShadow="0 0 0 3px #c9edcf";connection.appendChild(dot);}
-    connection.appendChild(document.createTextNode("10 modul tersedia · Akses admin"));
+    connection.appendChild(document.createTextNode(CONNECTED_PAGES.size+" modul tersedia · Akses admin"));
   }
   for(const m of modules){
     const nav=btn("", "nav-btn",()=>navigate(m.id));nav.dataset.nav=m.id;
@@ -113,7 +114,7 @@ function renderModule(m){
   if(CONNECTED_PAGES.has(m.id)){
     panel.append(statusNote("Modul ini telah disambungkan melalui portal Apps Script yang dilindungi. Gunakan akaun admin yang telah didaftarkan."));
     const list=create("ul","feature-list");
-    const features=({returns:["Rekod pemulangan mengikut kod dan keadaan","Semak status dan cetak / eksport CSV"],inventory:["Daftar stok fizikal berkod","Semak stok, buku pinjaman dan pemulangan"],damage:["Rekod kehilangan, kerosakan dan penyelesaian","Cetak atau eksport senarai tanggungan"],reports:["Laporan langsung sesi 2027","Tapisan tahun dan kelas; cetak dan eksport CSV"],pledge:["Draf akur janji berdasarkan rekod agihan","Cetak individu atau mengikut kelas / tahun"],printing:["Pautan dokumen dan senarai untuk cetakan","Simpan PDF melalui dialog cetakan"],settings:["Sandaran rekod JSON untuk admin","Sesi 2027; arkib dan naik kelas belum diaktifkan"]})[m.id]|| (m.id==="students"
+    const features=({opr:["Cipta dan sunting laporan OPR","300 cadangan ayat, simpan gambar, cetak atau PDF","Eksport gambar yang diluluskan untuk galeri"],returns:["Rekod pemulangan mengikut kod dan keadaan","Semak status dan cetak / eksport CSV"],inventory:["Daftar stok fizikal berkod","Semak stok, buku pinjaman dan pemulangan"],damage:["Rekod kehilangan, kerosakan dan penyelesaian","Cetak atau eksport senarai tanggungan"],reports:["Laporan langsung sesi 2027","Tapisan tahun dan kelas; cetak dan eksport CSV"],pledge:["Draf akur janji berdasarkan rekod agihan","Cetak individu atau mengikut kelas / tahun"],printing:["Pautan dokumen dan senarai untuk cetakan","Simpan PDF melalui dialog cetakan"],settings:["Sandaran rekod JSON untuk admin","Sesi 2027; arkib dan naik kelas belum diaktifkan"]})[m.id]|| (m.id==="students"
       ?["Carian dan tapisan murid","Lihat buku dan status agihan","Cetak senarai atau rekod individu"]
       :m.id==="loans"?["Agihan tambahan semua tahun","Masukkan kod secara manual, pengimbas USB, kamera atau gambar QR","Semak kod pendua dan simpan pada sel kosong"]:["Carian kod asal secara manual","Semakan peminjam serta kod berulang","Cetak hasil carian"]);
     features.forEach(x=>list.append(create("li","",x)));panel.append(list);
@@ -151,7 +152,7 @@ const schoolPhoto={src:"./sekolah.jpg",title:"SK Tanjung Labian",icon:"🏫",typ
 let publishedGallery=[];
 async function loadPublishedGallery(){
   try {
-    const response=await fetch("./aktiviti.json?v=1",{cache:"no-store"});
+    const response=await fetch("./aktiviti.json?v=9",{cache:"no-store"});
     if(!response.ok)return;
     const data=await response.json();
     if(!Array.isArray(data))return;
