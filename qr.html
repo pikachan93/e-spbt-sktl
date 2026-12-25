@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+<title>Pengimbas QR · e-SPBT SKTL</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#eef4ef;color:#18372b;font:15px Arial,sans-serif}header{padding:20px 12px;display:flex;align-items:center;justify-content:center;gap:14px;background:linear-gradient(100deg,#063b26de,#06422cbd),url('./sekolah.jpg') center/cover;color:white;border-bottom:5px solid #f1c14d}header img{width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 3px 5px #0006)}header h1{font-size:clamp(28px,5vw,46px);font-style:italic;color:#ffe47d;margin:0;text-shadow:0 3px #976100,0 5px 5px #052216}header p{font-weight:700;font-size:12px;margin:6px 0}main{max-width:760px;margin:auto;padding:18px 12px}.panel{background:white;border-radius:16px;box-shadow:0 4px 14px #234c3026;border:1px solid #d2e1d6;overflow:hidden}.panel h2{margin:0;background:linear-gradient(#13864b,#075333);color:white;padding:14px 16px;border-bottom:3px solid #f0c45a;font-size:19px}.inside{padding:16px}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 15px}button,a.btn{font:inherit;font-weight:700;color:#fff;padding:12px 14px;border:1px solid #12643a;background:linear-gradient(#168747,#095a37);border-radius:10px;box-shadow:0 3px 0 #06432b;cursor:pointer;text-align:center;text-decoration:none}button.secondary,a.secondary{background:#fff;border-color:#c2d2c4;color:#185b37;box-shadow:none}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #289bf0;outline-offset:3px}#message{padding:11px 13px;background:#eff6ee;color:#285e37;border-radius:9px;line-height:1.45;border:1px solid #c8ddc8;margin-bottom:13px}#message.error{background:#fff3d6;border-color:#eacb82;color:#74540d}#cameraBox{position:relative;background:#0a2117;border-radius:12px;overflow:hidden;margin:12px 0}video{width:100%;max-height:430px;object-fit:contain;display:block}#frame{position:absolute;left:20%;right:20%;top:19%;bottom:19%;border:2px dashed #f7d56b;border-radius:12px;pointer-events:none}#preview{width:100%;max-height:300px;object-fit:contain;border-radius:10px;background:#eff4ee;display:block;margin:12px 0}#result{margin:16px 0 0;background:#f5f9f4;border:1px solid #bbd4c2;border-radius:12px;padding:14px}label{display:block;font-weight:bold;font-size:13px;margin-bottom:7px}input[type=text]{width:100%;padding:12px;border:1px solid #a6c8b0;border-radius:8px;background:white;color:#153b26;font:16px Arial}#result .buttons{margin:13px 0 0}.note{font-size:12px;color:#5b7664;line-height:1.55}.footer{text-align:center;color:#577361;font-size:11px;margin-top:20px}.back{display:inline-block;color:#0a6739;margin:0 0 14px;font-weight:bold;text-decoration:none}.manual{margin-top:15px}#cameraStop{margin-bottom:12px;width:100%}@media(max-width:450px){header img{width:64px;height:64px}.inside{padding:12px}.buttons{grid-template-columns:1fr}main{padding:14px 10px}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.min.js" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+</head>
+<body>
+<header><img src="./logo.png" alt="Logo SKTL"><div><h1>e-SPBT SKTL</h1><p>SK TANJUNG LABIAN</p></div></header>
+<main>
+<a class="back" href="./index.html#dashboard">← Kembali ke Dashboard</a>
+<section class="panel">
+<h2>📷 Pengimbas QR Buku Teks</h2>
+<div class="inside">
+<div class="buttons">
+<button type="button" id="startCamera">📷 Imbas dengan kamera</button>
+<button type="button" id="choosePhoto" class="secondary">🖼 Pilih gambar QR</button>
+<input id="photoFile" type="file" accept="image/*" hidden>
+</div>
+<div id="message" role="status" aria-live="polite">Halakan kamera kepada QR buku atau pilih gambar pelekat QR daripada galeri.</div>
+<div id="cameraBox" hidden><video id="video" muted playsinline autoplay></video><div id="frame"></div></div>
+<button id="cameraStop" class="secondary" hidden type="button">Hentikan kamera</button>
+<img id="preview" alt="Pratonton gambar QR" hidden>
+<canvas id="canvas" hidden></canvas>
+<div class="manual">
+<label for="bookCode">Kod buku yang dibaca (atau masukkan secara manual)</label>
+<input type="text" maxlength="160" id="bookCode" autocomplete="off" placeholder="Contoh: BM T6 13/34/26">
+</div>
+<div id="result">
+<div class="buttons">
+<button type="button" id="copyCode" class="secondary" disabled>Salin kod buku</button>
+<button type="button" id="lookup" disabled>Cari rekod dalam e-SPBT →</button>
+</div>
+<p class="note">Hanya kod buku dibawa ke portal admin. Pengimbas ini tidak membaca senarai murid. Gambar tidak dimuat naik atau disimpan oleh sistem.</p>
+</div>
+</div>
+</section>
+<p class="footer">e-SPBT SKTL · SK TANJUNG LABIAN</p>
+</main>
+<script>
+"use strict";
+const WEB_APP="https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
+const $=id=>document.getElementById(id);
+let stream=null,timer=null,session=0,photoURL=null,nativeDetector=null,detectorChecked=false;
+function status(s,error=false){$("message").textContent=s;$("message").classList.toggle("error",error);}
+function clean(value){return String(value||"").trim();}
+function valid(value){const v=clean(value);return !!v&&v.length<=160&&!/[\x00-\x1f\x7f]/.test(v)&&!/^https?:\/\//i.test(v)&&!/^javascript:/i.test(v);}
+function update(){const ok=valid($("bookCode").value);$("lookup").disabled=!ok;$("copyCode").disabled=!ok;}
+function stopCamera(){session++;if(timer)clearTimeout(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("cameraBox").hidden=true;$("cameraStop").hidden=true;$("startCamera").disabled=false;}
+function clearPreview(){if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;$("preview").removeAttribute("src");$("preview").hidden=true;}
+function acceptCode(value){if(!valid(value))return false;stopCamera();$("bookCode").value=clean(value);update();status("QR berjaya dibaca. Semak kod di bawah, kemudian klik Cari rekod.");return true;}
+async function getDetector(){
+ if(detectorChecked)return nativeDetector;
+ detectorChecked=true;
+ try{if("BarcodeDetector" in window&&(!BarcodeDetector.getSupportedFormats||(await BarcodeDetector.getSupportedFormats()).includes("qr_code")))nativeDetector=new BarcodeDetector({formats:["qr_code"]});}catch(e){nativeDetector=null;}
+ return nativeDetector;
+}
+async function decodeRegion(self,x,y,w,h,maxSize){
+ const canvas=$("canvas"),scale=Math.min(1,maxSize/Math.max(w,h));
+ canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(self,x,y,w,h,0,0,canvas.width,canvas.height);
+ const detector=await getDetector();
+ if(detector){try{const results=await detector.detect(canvas);const found=results.find(r=>valid(r.rawValue));if(found)return found.rawValue;}catch(e){}}
+ if(typeof window.jsQR==="function"){
+   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+   const qr=window.jsQR(pixels.data,pixels.width,pixels.height,{inversionAttempts:"attemptBoth"});
+   if(qr&&valid(qr.data))return qr.data;
+ }
+ return "";
+}
+function ready(){return getDetector().then(d=>!!d||typeof window.jsQR==="function");}
+async function scanCamera(token){
+ if(token!==session||!stream)return;
+ const video=$("video");
+ try{
+  if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+    const result=await decodeRegion(video,0,0,video.videoWidth,video.videoHeight,1200);
+    if(token!==session)return;
+    if(result&&acceptCode(result))return;
+  }
+ }catch(e){if(token===session)status("Kamera aktif. Dekatkan pelekat QR, pastikan cahaya cukup.",false);}
+ if(token===session)timer=setTimeout(()=>scanCamera(token),350);
+}
+async function startCamera(){
+ stopCamera();clearPreview();$("startCamera").disabled=true;$("bookCode").value="";update();
+ const token=++session;
+ status("Meminta kebenaran menggunakan kamera...");
+ try{
+  if(!(await ready()))throw new Error("Pembaca QR belum dapat dimuatkan.");
+  if(token!==session)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("Kamera tidak tersedia pada pelayar ini.");
+  const next=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}});
+  if(token!==session){next.getTracks().forEach(t=>t.stop());return;}
+  stream=next;$("video").srcObject=stream;$("cameraBox").hidden=false;$("cameraStop").hidden=false;
+  await $("video").play();
+  if(token!==session)return;
+  status("Imbas QR buku. Pastikan kod jelas dan berada di tengah kamera.");
+  scanCamera(token);
+ }catch(e){if(token===session){stopCamera();status("Kamera tidak dapat digunakan. Cuba benarkan kamera, buka halaman ini terus di Chrome/Safari, atau pilih gambar QR.",true);}}
+}
+async function scanPhoto(file){
+ if(!file)return;
+ stopCamera();clearPreview();$("bookCode").value="";update();
+ const token=++session;
+ if(!file.type.startsWith("image/")||file.size>25*1024*1024){status("Pilih fail gambar yang sah (maksimum 25 MB).",true);return;}
+ status("Sedang membaca QR daripada gambar...");
+ try{
+  if(!(await ready()))throw new Error("Pembaca QR tidak tersedia. Semak sambungan internet.");
+  if(token!==session)return;
+  photoURL=URL.createObjectURL(file);const image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=photoURL;});
+  if(token!==session)return;
+  $("preview").src=photoURL;$("preview").hidden=false;
+  const w=image.naturalWidth,h=image.naturalHeight;
+  const regions=[[0,0,w,h],[w*.15,h*.15,w*.7,h*.7],[0,0,w*.66,h*.66],[w*.34,0,w*.66,h*.66],[0,h*.34,w*.66,h*.66],[w*.34,h*.34,w*.66,h*.66]];
+  for(const region of regions){
+   const result=await decodeRegion(image,...region,2000);
+   if(token!==session)return;
+   if(result&&acceptCode(result))return;
+  }
+  status("QR belum dapat dibaca. Cuba crop gambar supaya QR lebih besar, pastikan tidak kabur, atau taip kod secara manual.",true);
+ }catch(e){if(token===session)status("Gambar tidak dapat diproses. Cuba gunakan PNG atau JPEG yang jelas dan semak sambungan internet.",true);}
+}
+$("startCamera").addEventListener("click",startCamera);
+$("cameraStop").addEventListener("click",()=>{stopCamera();status("Kamera dihentikan.");});
+$("choosePhoto").addEventListener("click",()=>{stopCamera();$("photoFile").click();});
+$("photoFile").addEventListener("change",e=>{const file=e.target.files[0];e.target.value="";scanPhoto(file);});
+$("bookCode").addEventListener("input",update);
+$("copyCode").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(clean($("bookCode").value));status("Kod telah disalin.");}catch(e){$("bookCode").focus();$("bookCode").select();status("Pilih Salin pada peranti cikgu.");}});
+$("lookup").addEventListener("click",()=>{
+ const code=clean($("bookCode").value);if(!valid(code))return;
+ stopCamera();const target=new URL(WEB_APP);target.searchParams.set("page","search");target.hash=new URLSearchParams({kod:code}).toString();
+ if(window.self===window.top)window.location.assign(target.href);else window.open(target.href,"_blank","noopener,noreferrer");
+});
+window.addEventListener("pagehide",()=>{stopCamera();clearPreview();});
+update();
+</script>
+</body>
+</html>
