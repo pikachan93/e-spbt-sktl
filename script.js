@@ -1,4 +1,20 @@
 "use strict";
+// Secure private Apps Script portal: the URL is not an access credential.
+// Individual records remain behind Apps Script authorization.
+const SPBT_WEB_APP = "https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
+const CONNECTED_PAGES = new Set(["students","search"]);
+function secureModuleUrl(id){
+  if(!CONNECTED_PAGES.has(id))throw new Error("Modul belum diaktifkan.");
+  const url=new URL(SPBT_WEB_APP);
+  url.searchParams.set("page",id);
+  return url.href;
+}
+function openSecureModule(id){
+  const url=secureModuleUrl(id);
+  // Navigate in the same tab from GitHub; open a secure top-level tab from an embedded portal.
+  if(window.self===window.top)window.location.assign(url);
+  else window.open(url,"_blank","noopener,noreferrer");
+}
 const $ = (id) => document.getElementById(id);
 const modules = [
   {id:"dashboard",title:"Dashboard",icon:"🏠",desc:"Ringkasan pengurusan SPBT sekolah"},
@@ -42,6 +58,13 @@ const metricData=[
 function create(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function btn(text,cls,fn){const b=create("button",cls,text);b.type="button";b.addEventListener("click",fn);return b;}
 function setup(){
+  const connection=document.querySelector(".connection-status");
+  if(connection){
+    const dot=connection.querySelector("span");
+    connection.replaceChildren();
+    if(dot){dot.style.background="#18894a";dot.style.boxShadow="0 0 0 3px #c9edcf";connection.appendChild(dot);}
+    connection.appendChild(document.createTextNode("2 modul aktif · Akses admin"));
+  }
   for(const m of modules){
     const nav=btn("", "nav-btn",()=>navigate(m.id));nav.dataset.nav=m.id;
     nav.append(create("span","nav-icon",m.icon),create("span","",m.title));nav.firstChild.setAttribute("aria-hidden","true");$("nav").append(nav);
@@ -70,6 +93,7 @@ function setup(){
 }
 let currentPage="dashboard";
 function navigate(id){
+  if(CONNECTED_PAGES.has(id)){openSecureModule(id);return;}
   if(currentPage!==id)location.hash=id;
   renderPage(id,true);
 }
@@ -86,7 +110,18 @@ function statusNote(text){return create("p","pending",text);}
 function renderModule(m){
   const panel=create("article","module-detail");const heading=create("div","module-heading");const icon=create("span","module-icon",m.icon);icon.setAttribute("aria-hidden","true");
   const info=create("div");info.append(create("h3","",m.title),create("p","",m.desc));heading.append(icon,info);panel.append(heading);
-  if(m.id==="activities"){renderActivities(panel);}
+  if(CONNECTED_PAGES.has(m.id)){
+    panel.append(statusNote("Modul ini telah disambungkan melalui portal Apps Script yang dilindungi. Gunakan akaun admin yang telah didaftarkan."));
+    const list=create("ul","feature-list");
+    const features=m.id==="students"
+      ?["Carian dan tapisan murid","Lihat buku dan status agihan","Cetak senarai atau rekod individu"]
+      :["Carian kod asal secara manual","Semakan peminjam serta kod berulang","Cetak hasil carian"];
+    features.forEach(x=>list.append(create("li","",x)));panel.append(list);
+    const actions=create("div","actions");
+    actions.append(btn("Buka modul sebenar","primary",()=>openSecureModule(m.id)));
+    panel.append(actions);
+  }
+  else if(m.id==="activities"){renderActivities(panel);}
   else{
     panel.append(statusNote("Modul ini belum disambungkan ke Google Sheets. Fungsi penyimpanan, carian rekod sebenar dan kawalan akses akan diaktifkan pada fasa seterusnya."));
     const list=create("ul","feature-list");m.features.forEach(x=>list.append(create("li","",x)));panel.append(list);
