@@ -48,6 +48,8 @@
 const WEB_APP="https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbzpX5TxQRCHRUfKBgNI-NodCdDKKVlXzuPgKQwIuWLpD_a4veTzTmkUjzv5PWmKC2N6Ww/exec";
 const $=id=>document.getElementById(id);
 const SCAN_MODE=new URLSearchParams(window.location.search).get("mode")==="loans"?"loans":"search";
+const rawSelection=new URLSearchParams(window.location.hash.slice(1)).get("pilihan")||"";
+const SCAN_SELECTION=SCAN_MODE==="loans"&&/^[a-f0-9-]{36}$/i.test(rawSelection)?rawSelection:"";
 let stream=null,timer=null,session=0,photoURL=null,nativeDetector=null,detectorChecked=false;
 function status(s,error=false){$("message").textContent=s;$("message").classList.toggle("error",error);}
 function clean(value){return String(value||"").trim();}
@@ -58,7 +60,7 @@ function clearPreview(){if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;
 function goToLookup(){
  const code=clean($("bookCode").value);if(!valid(code))return;
  stopCamera();
- const target=new URL(WEB_APP);target.searchParams.set("page",SCAN_MODE);target.hash=new URLSearchParams({kod:code}).toString();
+ const target=new URL(WEB_APP);target.searchParams.set("page",SCAN_MODE);const params=new URLSearchParams({kod:code});if(SCAN_SELECTION)params.set("pilihan",SCAN_SELECTION);target.hash=params.toString();
  if(window.self===window.top)window.location.assign(target.href);else window.open(target.href,"_blank","noopener,noreferrer");
 }
 function acceptCode(value){
